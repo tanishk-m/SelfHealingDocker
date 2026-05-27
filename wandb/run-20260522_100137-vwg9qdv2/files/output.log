@@ -1,0 +1,6 @@
+Epoch 0: Accuracy=1.0000
+Epoch 1: Accuracy=1.0000
+Epoch 2: Accuracy=1.0000
+Epoch 3: Accuracy=1.0000
+Epoch 4: Accuracy=1.0000
+[34m[1mwandb[0m: [32m[41mERROR[0m The nbformat package was not found. It is required to save notebook history.

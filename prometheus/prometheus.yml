@@ -1,0 +1,69 @@
+# ==============================================================================
+# Prometheus Configuration
+# Scrapes metrics from cAdvisor, frontend, backend, and self-healing services
+# ==============================================================================
+
+global:
+  scrape_interval: 15s          # Default scrape interval
+  evaluation_interval: 15s      # Rule evaluation interval
+  scrape_timeout: 10s           # Timeout for scrapes
+
+# Alertmanager configuration (optional, alerts handled by custom alert service)
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels:
+          service: "prometheus"
+
+  # cAdvisor - Container metrics (CPU, memory, network, disk)
+  - job_name: "cadvisor"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["cadvisor:8080"]
+        labels:
+          service: "cadvisor"
+    metrics_path: /metrics
+
+  # Frontend Flask service
+  - job_name: "frontend"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["frontend:5001"]
+        labels:
+          service: "frontend"
+    metrics_path: /metrics
+
+  # Backend Flask service
+  - job_name: "backend"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["backend:5000"]
+        labels:
+          service: "backend"
+    metrics_path: /metrics
+
+  # AI Engine
+  - job_name: "ai-engine"
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["ai-engine:5002"]
+        labels:
+          service: "ai-engine"
+    metrics_path: /metrics
+
+  # Recovery Engine
+  - job_name: "recovery-engine"
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["recovery-engine:5003"]
+        labels:
+          service: "recovery-engine"
+    metrics_path: /metrics

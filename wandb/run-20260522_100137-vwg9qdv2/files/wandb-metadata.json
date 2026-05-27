@@ -1,0 +1,37 @@
+{
+  "os": "Windows-11-10.0.26200-SP0",
+  "python": "CPython 3.12.8",
+  "startedAt": "2026-05-22T04:31:37.183278Z",
+  "program": "Untitled-1.ipynb",
+  "git": {
+    "remote": "https://github.com/JXPJXT/DockerWork.git",
+    "commit": "00883aa1a4485b8ad7cd7bba5e50aa0737261271"
+  },
+  "root": "c:\\Users\\bhati\\OneDrive\\Desktop\\gr\\self-healing-docker",
+  "host": "SJ",
+  "executable": "c:\\Users\\bhati\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+  "cpu_count": 10,
+  "cpu_count_logical": 16,
+  "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "gpu_count": 1,
+  "disk": {
+    "/": {
+      "total": "462535258112",
+      "used": "420942270464"
+    }
+  },
+  "memory": {
+    "total": "16944848896"
+  },
+  "gpu_nvidia": [
+    {
+      "name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+      "memoryTotal": "6442450944",
+      "cudaCores": 2560,
+      "architecture": "Ampere",
+      "uuid": "GPU-d0d94a14-c948-e149-9707-3da7ba4131b0"
+    }
+  ],
+  "cudaVersion": "12.8",
+  "writerId": "3jd37hrayo151r916n7b5cx2zfksnqag"
+}

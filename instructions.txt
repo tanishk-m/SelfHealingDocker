@@ -1,0 +1,234 @@
+================================================================================
+ INSTRUCTIONS - How to Run the Self-Healing Docker Infrastructure
+================================================================================
+
+================================================================================
+ PREREQUISITES
+================================================================================
+
+Before starting, make sure you have the following installed:
+
+  1. Docker Desktop (or Docker Engine + Docker Compose on Linux)
+     - Download: https://www.docker.com/products/docker-desktop
+     - Verify:   docker --version
+     - Verify:   docker-compose --version  (or: docker compose version)
+
+  2. Git (to clone the repository)
+     - Download: https://git-scm.com/downloads
+
+  3. (OPTIONAL) Telegram Bot for alerts:
+     a. Open Telegram and search for @BotFather
+     b. Send /newbot and follow the instructions
+     c. Copy the Bot Token you receive
+     d. Add the bot to a group or start a chat with it
+     e. Get your Chat ID from https://api.telegram.org/bot<TOKEN>/getUpdates
+
+================================================================================
+ STEP-BY-STEP: RUNNING THE PROJECT
+================================================================================
+
+STEP 1: Navigate to the Project Directory
+------------------------------------------
+  Open a terminal (PowerShell, CMD, or Bash) and navigate to the project:
+
+    cd path/to/self-healing-docker
+
+STEP 2: (Optional) Configure Telegram Alerts
+---------------------------------------------
+  If you have a Telegram bot, set these environment variables:
+
+  On Windows (PowerShell):
+    $env:TELEGRAM_BOT_TOKEN = "your_bot_token_here"
+    $env:TELEGRAM_CHAT_ID = "your_chat_id_here"
+
+  On Linux/Mac:
+    export TELEGRAM_BOT_TOKEN=your_bot_token_here
+    export TELEGRAM_CHAT_ID=your_chat_id_here
+
+  NOTE: If you skip this step, alerts will be logged locally instead of
+  being sent to Telegram. The system works fine without Telegram.
+
+STEP 3: Build and Launch the Stack
+-----------------------------------
+  Run the following command to build all images and start all services:
+
+    docker-compose up --build
+
+  Or run in detached (background) mode:
+
+    docker-compose up --build -d
+
+  This will:
+    - Build 5 custom Docker images (frontend, backend, ai-engine,
+      recovery-engine, alert-service)
+    - Pull 3 official images (Prometheus, Grafana, cAdvisor)
+    - Create the healing-net Docker network
+    - Start all 8 containers
+
+  First-time build takes 3-5 minutes depending on internet speed.
+
+STEP 4: Verify Services Are Running
+-------------------------------------
+  Check that all containers are up:
+
+    docker-compose ps
+
+  Expected output: All containers should show "Up" or "Up (healthy)"
+
+STEP 5: Access the Services
+-----------------------------
+  Open these URLs in your browser:
+
+    Frontend Dashboard:  http://localhost:5001
+    Backend API:         http://localhost:5000
+    Prometheus:          http://localhost:9090
+    Grafana:             http://localhost:3000  (login: admin / admin123)
+    cAdvisor:            http://localhost:8080
+
+STEP 6: Test the Health Endpoints
+----------------------------------
+  Run these commands to verify services are healthy:
+
+    curl http://localhost:5000/health
+    curl http://localhost:5001/health
+    curl http://localhost:5002/status
+    curl http://localhost:5003/status
+    curl http://localhost:5004/health
+
+STEP 7: Test Self-Healing (Optional)
+--------------------------------------
+  To test the auto-recovery feature, manually stop a monitored container:
+
+    docker stop frontend
+
+  Within 20-30 seconds, the Recovery Engine will detect the stopped
+  container and automatically restart it. Watch the logs:
+
+    docker logs -f recovery-engine
+
+  You should see:
+    - "Container 'frontend' is exited. Initiating recovery..."
+    - "Container 'frontend' restarted: exited -> running"
+
+STEP 8: Test Telegram Alerts (Optional)
+-----------------------------------------
+  If Telegram is configured, send a test alert:
+
+    curl http://localhost:5004/test
+
+  You should receive a test message in your Telegram chat.
+
+================================================================================
+ VIEWING LOGS
+================================================================================
+
+  View all service logs:
+    docker-compose logs -f
+
+  View specific service logs:
+    docker-compose logs -f ai-engine
+    docker-compose logs -f recovery-engine
+    docker-compose logs -f alert-service
+    docker-compose logs -f frontend
+    docker-compose logs -f backend
+
+================================================================================
+ STOPPING THE STACK
+================================================================================
+
+  Stop all services:
+    docker-compose down
+
+  Stop and remove volumes (clears Prometheus/Grafana data):
+    docker-compose down -v
+
+  Stop and remove everything including images:
+    docker-compose down -v --rmi all
+
+================================================================================
+ GRAFANA DASHBOARD SETUP
+================================================================================
+
+  The Grafana dashboard is auto-provisioned. On first access:
+
+  1. Go to http://localhost:3000
+  2. Login with admin / admin123
+  3. The "Self-Healing Docker Infrastructure" dashboard should appear
+     automatically as the home dashboard
+  4. If not, go to Dashboards > Browse > Self-Healing Docker Infrastructure
+
+  The dashboard includes panels for:
+    - Container CPU Usage (Frontend & Backend)
+    - Container Memory Usage
+    - Request Counts (Frontend & Backend)
+    - AI Anomaly Scores over time
+    - Recovery Actions count
+    - Service Uptime
+    - Container Network I/O
+
+================================================================================
+ TROUBLESHOOTING
+================================================================================
+
+  ISSUE: "port is already allocated"
+  FIX:   Stop any service using that port, or change the port mapping in
+         docker-compose.yml (e.g., "5001:5001" -> "5010:5001")
+
+  ISSUE: cAdvisor fails to start on Windows
+  FIX:   cAdvisor is designed for Linux. On Windows/Mac with Docker Desktop,
+         some volume mounts may not work. The rest of the stack will still
+         function. The AI engine will get zero values from Prometheus for
+         container metrics but will still operate.
+
+  ISSUE: "Cannot connect to the Docker daemon"
+  FIX:   Make sure Docker Desktop is running.
+
+  ISSUE: Recovery Engine cannot restart containers
+  FIX:   Ensure /var/run/docker.sock is properly mounted. On Windows with
+         Docker Desktop, this is handled automatically via the named pipe.
+
+  ISSUE: Grafana shows "No Data"
+  FIX:   Wait 1-2 minutes for Prometheus to collect initial data points.
+         Verify Prometheus targets at http://localhost:9090/targets
+
+  ISSUE: Telegram alerts not working
+  FIX:   1. Verify your bot token is correct
+         2. Make sure you've started a chat with the bot first
+         3. Check the chat ID is correct (use getUpdates API)
+         4. Check alert-service logs: docker logs alert-service
+
+================================================================================
+ USEFUL API ENDPOINTS
+================================================================================
+
+  Backend:
+    GET  /health            - Health check
+    GET  /metrics           - Prometheus metrics
+    GET  /api/status        - System status
+    GET  /api/containers    - Monitored containers list
+
+  Frontend:
+    GET  /health            - Health check
+    GET  /metrics           - Prometheus metrics
+    GET  /                  - Web dashboard
+
+  AI Engine:
+    GET  /health            - Health check
+    GET  /metrics           - Prometheus metrics
+    GET  /status            - Model status and sample counts
+
+  Recovery Engine:
+    GET  /health            - Health check
+    GET  /metrics           - Prometheus metrics
+    GET  /status            - Monitored container statuses
+    GET  /log               - Recent recovery actions
+    POST /recover           - Trigger manual recovery (JSON: {"container":"name"})
+
+  Alert Service:
+    GET  /health            - Health check
+    GET  /metrics           - Prometheus metrics
+    GET  /history           - Recent alert history
+    GET  /test              - Send test Telegram alert
+    POST /alert             - Send alert (JSON: {"event":"...", "message":"..."})
+
+================================================================================

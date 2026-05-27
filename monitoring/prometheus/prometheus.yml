@@ -1,0 +1,44 @@
+# ==============================================================================
+# Monitoring Prometheus Configuration (duplicate for folder structure compliance)
+# Symlinks to main prometheus/prometheus.yml
+# ==============================================================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_timeout: 10s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "cadvisor"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metrics_path: /metrics
+
+  - job_name: "frontend"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["frontend:5001"]
+    metrics_path: /metrics
+
+  - job_name: "backend"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["backend:5000"]
+    metrics_path: /metrics
+
+  - job_name: "ai-engine"
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["ai-engine:5002"]
+    metrics_path: /metrics
+
+  - job_name: "recovery-engine"
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["recovery-engine:5003"]
+    metrics_path: /metrics

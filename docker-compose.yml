@@ -1,0 +1,201 @@
+# ==============================================================================
+# AI-Enhanced Self-Healing Docker Infrastructure
+# docker-compose.yml - Orchestrates all microservices, monitoring, and AI engines
+# ==============================================================================
+
+networks:
+  healing-net:
+    driver: bridge
+    name: healing-net
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+services:
+  # --------------------------------------------------------------------------
+  # FRONTEND SERVICE - Flask app on port 5001
+  # --------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./services/frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "5001:5001"
+    environment:
+      - FLASK_ENV=production
+      - BACKEND_URL=http://backend:5000
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - healing-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    labels:
+      - "self-healing.enabled=true"
+      - "self-healing.service=frontend"
+
+  # --------------------------------------------------------------------------
+  # BACKEND SERVICE - Flask API on port 5000
+  # --------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    container_name: backend
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - DATABASE_URL=sqlite:///data.db
+    networks:
+      - healing-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    labels:
+      - "self-healing.enabled=true"
+      - "self-healing.service=backend"
+
+  # --------------------------------------------------------------------------
+  # cADVISOR - Container resource monitoring
+  # --------------------------------------------------------------------------
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    privileged: true
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    networks:
+      - healing-net
+    restart: unless-stopped
+
+  # --------------------------------------------------------------------------
+  # PROMETHEUS - Metrics collection and storage
+  # --------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=7d"
+      - "--web.enable-lifecycle"
+    depends_on:
+      - cadvisor
+    networks:
+      - healing-net
+    restart: unless-stopped
+
+  # --------------------------------------------------------------------------
+  # GRAFANA - Visualization and dashboards
+  # --------------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/dashboard.json
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    depends_on:
+      - prometheus
+    networks:
+      - healing-net
+    restart: unless-stopped
+
+  # --------------------------------------------------------------------------
+  # AI ENGINE - Anomaly detection using IsolationForest
+  # --------------------------------------------------------------------------
+  ai-engine:
+    build:
+      context: ./services/ai-engine
+      dockerfile: Dockerfile
+    container_name: ai-engine
+    ports:
+      - "5002:5002"
+    environment:
+      - PROMETHEUS_URL=http://prometheus:9090
+      - ALERT_SERVICE_URL=http://alert-service:5004
+      - RECOVERY_ENGINE_URL=http://recovery-engine:5003
+      - SCAN_INTERVAL=30
+      - ANOMALY_THRESHOLD=-0.3
+    depends_on:
+      - prometheus
+    networks:
+      - healing-net
+    restart: unless-stopped
+    labels:
+      - "self-healing.enabled=false"
+      - "self-healing.service=ai-engine"
+
+  # --------------------------------------------------------------------------
+  # RECOVERY ENGINE - Auto-restarts anomalous/stopped containers
+  # --------------------------------------------------------------------------
+  recovery-engine:
+    build:
+      context: ./services/recovery-engine
+      dockerfile: Dockerfile
+    container_name: recovery-engine
+    ports:
+      - "5003:5003"
+    environment:
+      - ALERT_SERVICE_URL=http://alert-service:5004
+      - MONITORED_CONTAINERS=frontend,backend
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - healing-net
+    restart: unless-stopped
+    labels:
+      - "self-healing.enabled=false"
+      - "self-healing.service=recovery-engine"
+
+  # --------------------------------------------------------------------------
+  # ALERT SERVICE - Telegram notifications
+  # --------------------------------------------------------------------------
+  alert-service:
+    build:
+      context: ./services/alerts
+      dockerfile: Dockerfile
+    container_name: alert-service
+    ports:
+      - "5004:5004"
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-your_bot_token_here}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-your_chat_id_here}
+    networks:
+      - healing-net
+    restart: unless-stopped
+    labels:
+      - "self-healing.enabled=false"
+      - "self-healing.service=alert-service"

@@ -1,0 +1,132 @@
+================================================================================
+ PROJECT INFORMATION - AI-Enhanced Self-Healing Docker Infrastructure
+================================================================================
+
+PROJECT TITLE:
+  AI-Enhanced Self-Healing Docker Infrastructure with Automated Monitoring
+  and Recovery
+
+DESCRIPTION:
+  A production-grade, fully containerized microservices platform that uses
+  machine learning (Isolation Forest) to automatically detect anomalies in
+  running Docker containers and self-heal by restarting failed or degraded
+  services — all without human intervention.
+
+================================================================================
+ WHAT THIS PROJECT DOES
+================================================================================
+
+1. MICROSERVICES ARCHITECTURE
+   - Frontend (Flask, port 5001): Web dashboard displaying real-time system
+     health, service statuses, and quick links to monitoring tools.
+   - Backend (Flask, port 5000): REST API providing health checks, system
+     metrics, and container status endpoints.
+
+2. CONTAINER MONITORING
+   - cAdvisor: Collects container-level CPU, memory, network, and disk I/O
+     metrics from the Docker daemon.
+   - Prometheus: Scrapes metrics from cAdvisor and all services every 10-15
+     seconds and stores them in a time-series database.
+   - Grafana: Pre-configured dashboards visualizing CPU usage, memory usage,
+     request counts, anomaly scores, recovery actions, and network I/O.
+
+3. AI-POWERED ANOMALY DETECTION
+   - The AI Engine fetches CPU, memory, and restart count metrics from
+     Prometheus every 30 seconds.
+   - It trains an Isolation Forest model (scikit-learn) on a rolling window
+     of the last 100 data samples.
+   - When the model detects an anomaly (score below threshold), it triggers
+     the recovery pipeline.
+   - Minimum 10 samples required before predictions begin (warm-up phase).
+
+4. SELF-HEALING / AUTO-RECOVERY
+   - The Recovery Engine mounts the Docker socket (/var/run/docker.sock) and
+     uses the Docker SDK for Python to manage containers.
+   - On receiving an anomaly alert or detecting a stopped container, it
+     automatically restarts the affected container.
+   - A background health monitor continuously checks all monitored containers
+     every 20 seconds.
+
+5. TELEGRAM ALERTS
+   - On anomaly detection: sends a detailed alert with container name,
+     anomaly score, CPU/memory stats, and action taken.
+   - On successful recovery: sends a confirmation with before/after status.
+   - Works with any Telegram bot — just provide token and chat ID.
+   - If Telegram is not configured, alerts are logged locally.
+
+6. CI/CD PIPELINES
+   - Jenkinsfile: Full pipeline with lint, build, test, security scan, deploy.
+   - GitHub Actions: Automated CI on push/PR with linting, building, integration
+     testing, and Trivy security scanning.
+
+================================================================================
+ HOW IT WAS BUILT
+================================================================================
+
+TECH STACK:
+  - Language:       Python 3.11
+  - Web Framework:  Flask 3.0
+  - ML Library:     scikit-learn 1.3.2 (IsolationForest)
+  - Container Mgmt: Docker SDK for Python (docker 7.0.0)
+  - Metrics:        prometheus_client 0.19.0
+  - HTTP Client:    requests 2.31.0
+  - System Metrics: psutil 5.9.6
+  - Base Image:     python:3.11-slim
+  - Orchestration:  Docker Compose v3.8
+  - Monitoring:     Prometheus + Grafana + cAdvisor
+  - CI/CD:          Jenkins + GitHub Actions
+  - Alerts:         Telegram Bot API
+
+DESIGN DECISIONS:
+  - Each service is independently containerized with its own Dockerfile,
+    requirements.txt, and health check endpoint.
+  - All services share a single Docker network (healing-net) for internal
+    communication.
+  - The AI Engine uses threading to run the anomaly detection loop in the
+    background while still serving Flask API endpoints.
+  - The Recovery Engine uses Docker socket mounting for direct container
+    management — no need for external orchestration tools.
+  - Grafana is auto-provisioned with datasource and dashboard configs so
+    dashboards are ready immediately on first startup.
+  - Environment variables are used for all configurable values (Telegram
+    tokens, scan intervals, thresholds) for easy deployment customization.
+
+ARCHITECTURE PATTERN:
+  - Event-driven microservices with REST API communication
+  - AI Engine acts as the "brain" — detects problems
+  - Recovery Engine acts as the "hands" — fixes problems
+  - Alert Service acts as the "voice" — notifies operators
+  - Prometheus/Grafana act as the "eyes" — visibility layer
+
+================================================================================
+ SERVICE PORTS
+================================================================================
+
+  Frontend ............ http://localhost:5001
+  Backend ............. http://localhost:5000
+  AI Engine ........... http://localhost:5002
+  Recovery Engine ..... http://localhost:5003
+  Alert Service ....... http://localhost:5004
+  Prometheus .......... http://localhost:9090
+  Grafana ............. http://localhost:3000  (admin / admin123)
+  cAdvisor ............ http://localhost:8080
+
+================================================================================
+ FILE COUNT & STRUCTURE
+================================================================================
+
+  Total Files: 22+
+  Docker Images Built: 5 custom + 3 official (Prometheus, Grafana, cAdvisor)
+  Docker Network: healing-net (bridge)
+  Docker Volumes: prometheus-data, grafana-data
+
+================================================================================
+ DATE & VERSION
+================================================================================
+
+  Version: 1.0.0
+  Created: May 2025
+  Python: 3.11
+  Docker Compose: v3.8
+
+================================================================================
